@@ -1,0 +1,60 @@
+
+#!/bin/bash
+set -e
+
+INSTALL_DIR="/opt/athernodes"
+REPO="https://github.com/samyakwagh168-sketch/Pvp-panel.git"
+
+if [ "$EUID" -ne 0 ]; then
+  echo "Please run: sudo bash install.sh"
+  exit 1
+fi
+
+if ! command -v apt-get >/dev/null 2>&1; then
+  echo "Ubuntu/Debian required."
+  exit 1
+fi
+
+echo "================================"
+echo "       ATHERNODES INSTALLER"
+echo "================================"
+
+apt-get update
+apt-get install -y curl git ca-certificates
+
+# Node.js 20
+if ! command -v node >/dev/null 2>&1 || \
+   [ "$(node -p 'process.versions.node.split(".")[0]')" -lt 20 ]; then
+  curl -fsSL https://deb.nodesource.com/setup_20.x | bash -
+  apt-get install -y nodejs
+fi
+
+# Docker
+if ! command -v docker >/dev/null 2>&1; then
+  apt-get install -y docker.io
+fi
+
+systemctl enable --now docker
+
+# Clone repository
+if [ -d "$INSTALL_DIR/.git" ]; then
+  git -C "$INSTALL_DIR" pull
+else
+  git clone "$REPO" "$INSTALL_DIR"
+fi
+
+cd "$INSTALL_DIR"
+
+npm install --omit=dev
+cd agent
+npm install --omit=dev
+cd ..
+
+[ -f .env ] || cp .env.example .env
+[ -f agent/.env ] || cp agent/.env.example agent/.env
+
+echo "================================"
+echo " ATHERNODES INSTALLATION DONE"
+echo " Configure .env files before start"
+echo " Read README.md for startup steps"
+echo "================================"
